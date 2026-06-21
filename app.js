@@ -19,12 +19,12 @@ const PERMIT_STATUS = {
     CLOSED: 'CLOSED'
 };
 
-// Users registry for Multilevel Login
-const USERS_DB = {
-    'contractor': { username: 'contractor', name: 'Budi Santoso', role: ROLES.CONTRACTOR, pass: 'password' },
-    'hse': { username: 'hse', name: 'Fahmi Hidayat', role: ROLES.HSE, pass: 'password' },
-    'manager': { username: 'manager', name: 'Ir. Hermawan', role: ROLES.MANAGER, pass: 'password' }
-};
+// Projects list (F-SAI-HSE-30.01)
+const PROJECTS = [
+    { id: 'Project Alpha', name: 'Project Alpha (Kilang Area 1)', defaultLocation: 'Kawasan Kilang Area 1', projectNo: 'PRJ-SAI-04A' },
+    { id: 'Project Beta', name: 'Project Beta (Kilang Area 3 - Boiler Room)', defaultLocation: 'Kawasan Kilang Area 3 - Boiler Room', projectNo: 'PRJ-SAI-04B' },
+    { id: 'Project Gamma', name: 'Project Gamma (Gedung Administrasi Utama)', defaultLocation: 'Gedung Administrasi Utama', projectNo: 'PRJ-SAI-11A' }
+];
 
 // Mapping of Risks (F-SAI-HSE-30.01)
 const RISKS_COL1 = [
@@ -186,12 +186,26 @@ class PermitApp {
     }
 
     init() {
+        // Load users database or seed
+        this.initUsers();
+
         // Load permits from localStorage
         const storedPermits = localStorage.getItem(STATE_KEYS.PERMITS);
         if (storedPermits) {
             this.permits = JSON.parse(storedPermits);
+            // Ensure project is populated for old records
+            this.permits.forEach(p => {
+                if (!p.project) {
+                    if (p.projectNo === 'PRJ-SAI-04A') p.project = 'Project Alpha';
+                    else if (p.projectNo === 'PRJ-SAI-04B') p.project = 'Project Beta';
+                    else if (p.projectNo === 'PRJ-SAI-11A') p.project = 'Project Gamma';
+                    else p.project = 'Project Beta'; // fallback
+                }
+            });
         } else {
-            this.permits = MOCK_PERMITS;
+            this.permits = JSON.parse(JSON.stringify(MOCK_PERMITS));
+            this.permits[0].project = 'Project Beta';
+            this.permits[1].project = 'Project Gamma';
             localStorage.setItem(STATE_KEYS.PERMITS, JSON.stringify(this.permits));
         }
 
@@ -202,6 +216,11 @@ class PermitApp {
         const storedSession = localStorage.getItem(STATE_KEYS.SESSION);
         if (storedSession) {
             this.currentUser = JSON.parse(storedSession);
+            if (!this.currentUser.project) {
+                const user = this.users[this.currentUser.username];
+                this.currentUser.project = user ? (user.project || 'Project Beta') : 'Project Beta';
+                localStorage.setItem(STATE_KEYS.SESSION, JSON.stringify(this.currentUser));
+            }
             this.showMainLayout();
         } else {
             this.showLoginView();
@@ -244,6 +263,7 @@ class PermitApp {
         // Update header user profiles
         document.getElementById('headerUsername').textContent = this.currentUser.name;
         document.getElementById('headerUserRole').textContent = this.currentUser.role;
+        document.getElementById('headerUserProject').textContent = this.currentUser.project || 'Project Beta';
         
         this.navigateTo('dashboard');
     }
@@ -376,10 +396,25 @@ class PermitApp {
                 if(confirm("Apakah Anda yakin ingin menyetel ulang database ke kondisi awal?")) {
                     localStorage.removeItem(STATE_KEYS.PERMITS);
                     this.permits = JSON.parse(JSON.stringify(MOCK_PERMITS));
+                    this.permits[0].project = 'Project Beta';
+                    this.permits[1].project = 'Project Gamma';
                     localStorage.setItem(STATE_KEYS.PERMITS, JSON.stringify(this.permits));
                     this.showToast("Database berhasil di-reset.", "success");
                     this.navigateTo('dashboard');
                 }
+            }
+
+            // Action: Delete custom user
+            const deleteUserBtn = target.closest('.btn-delete-user');
+            if (deleteUserBtn) {
+                const username = deleteUserBtn.dataset.username;
+                if (confirm(`Apakah Anda yakin ingin menghapus akun "${username}"?`)) {
+                    delete this.users[username];
+                    localStorage.setItem('ptw_users_db', JSON.stringify(this.users));
+                    this.showToast(`Akun "${username}" berhasil dihapus.`, "info");
+                    this.renderUserListTable();
+                }
+                return;
             }
         });
     }
@@ -389,12 +424,13 @@ class PermitApp {
         const passField = document.getElementById('loginPass').value;
         const loginCard = document.querySelector('.login-card');
 
-        const user = USERS_DB[userField];
+        const user = this.users[userField];
         if (user && user.pass === passField) {
             this.currentUser = {
                 username: user.username,
                 name: user.name,
-                role: user.role
+                role: user.role,
+                project: user.project || 'Project Beta'
             };
             localStorage.setItem(STATE_KEYS.SESSION, JSON.stringify(this.currentUser));
             
@@ -468,6 +504,8 @@ class PermitApp {
             this.renderPermitDetail(main);
         } else if (this.activeView === 'analytics') {
             this.renderAnalytics(main);
+        } else if (this.activeView === 'user-management') {
+            this.renderUserManagement(main);
         }
     }
 
@@ -587,20 +625,7 @@ class PermitApp {
         const statusFilter = document.getElementById('statusFilter')?.value || 'ALL';
         const workTypeFilter = document.getElementById('workTypeFilter')?.value || 'ALL';
 
-        const filtered = this.permits.filter(p => {
-            const matchesSearch = p.id.toLowerCase().includes(searchQuery) ||
-                p.title.toLowerCase().includes(searchQuery) ||
-                p.contractor.toLowerCase().includes(searchQuery) ||
-                p.location.toLowerCase().includes(searchQuery) ||
-                p.applicant.toLowerCase().includes(searchQuery);
-
-            const matchesStatus = statusFilter === 'ALL' || p.status === statusFilter;
-            const matchesType = workTypeFilter === 'ALL' || p.workTypes.includes(workTypeFilter);
-
-            let isAuthorized = true;
-            if (this.currentUser.role === ROLES.CONTRACTOR) {
-                isAuthorized = p.applicant === this.currentUser.name || p.contractor.toLowerCase().includes("global mandiri") || p.applicant.includes("Budi Santoso");
-            }
+            let isAuthorized = p.project === this.currentUser.project;
 
             return matchesSearch && matchesStatus && matchesType && isAuthorized;
         });
@@ -625,7 +650,11 @@ class PermitApp {
             return `
                 <tr>
                     <td style="font-weight: 700; color: var(--primary);">${p.id}</td>
-                    <td style="font-weight: 600; max-width: 250px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${p.title}</td>
+                    <td style="font-weight: 600; max-width: 250px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+                        ${p.title}
+                        <br>
+                        <span class="project-badge-inline" style="font-size: 0.65rem; color: var(--accent); font-weight: 700; text-transform: uppercase;">${p.project || 'Project Beta'}</span>
+                    </td>
                     <td style="color: var(--text-primary); font-size: 0.85rem;">${p.contractor}</td>
                     <td style="color: var(--text-secondary); font-size: 0.85rem; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${p.location}</td>
                     <td style="color: var(--text-secondary); font-size: 0.85rem;">${formattedDate}</td>
@@ -642,11 +671,12 @@ class PermitApp {
         }).join('');
     }
 
-    // Step-by-Step Wizard Form
     renderCreatePermit(container) {
         this.draftPermit = this.getEmptyPermitTemplate();
         this.currentWizardStep = 1;
         this.selectedWorkTypes.clear();
+
+        const currentProj = PROJECTS.find(p => p.id === this.currentUser.project) || PROJECTS[1];
 
         container.innerHTML = `
             <div class="view-container">
@@ -675,8 +705,12 @@ class PermitApp {
                                     <input type="text" id="pTitle" class="form-control" required placeholder="Contoh: Pengelasan pipa uap boiler barat">
                                 </div>
                                 <div class="form-group">
+                                    <label for="pProject">Proyek Kerja (Project)</label>
+                                    <input type="text" id="pProject" class="form-control" value="${currentProj.name}" readonly style="opacity:0.75; background: rgba(255,255,255,0.02);">
+                                </div>
+                                <div class="form-group">
                                     <label for="pProjectNo">Project No.</label>
-                                    <input type="text" id="pProjectNo" class="form-control" required placeholder="Contoh: PROJ-SAI-2026-X">
+                                    <input type="text" id="pProjectNo" class="form-control" value="${currentProj.projectNo}" readonly style="opacity:0.75; background: rgba(255,255,255,0.02);">
                                 </div>
                                 <div class="form-group">
                                     <label for="pDepartment">Departemen (Department)</label>
@@ -692,7 +726,7 @@ class PermitApp {
                                 </div>
                                 <div class="form-group col-span-2">
                                     <label for="pLocation">Lokasi Pekerjaan Spesifik</label>
-                                    <input type="text" id="pLocation" class="form-control" required placeholder="Contoh: Kawasan Kilang Area 3 - Boiler Room">
+                                    <input type="text" id="pLocation" class="form-control" value="${currentProj.defaultLocation}" required placeholder="Contoh: Kawasan Kilang Area 3 - Boiler Room">
                                 </div>
                                 <div class="form-group">
                                     <label for="pStartDate">Tanggal & Jam Mulai Kerja</label>
@@ -890,6 +924,12 @@ class PermitApp {
         btnNext.textContent = step === 4 ? 'Kirim Pengajuan F-SAI' : 'Lanjutkan';
 
         this.currentWizardStep = step;
+
+        if (step === 4) {
+            setTimeout(() => {
+                this.resizeSignatureCanvas("contractorSigCanvas");
+            }, 50);
+        }
     }
 
     updateDynamicFieldsInWizard() {
@@ -1009,6 +1049,7 @@ class PermitApp {
 
         const newPermit = {
             id: `PTW-2026-${String(this.permits.length + 1).padStart(3, '0')}`,
+            project: this.currentUser.project,
             projectNo: document.getElementById('pProjectNo').value,
             department: document.getElementById('pDepartment').value,
             title: document.getElementById('pTitle').value,
@@ -1045,6 +1086,12 @@ class PermitApp {
     }
 
     viewPermitDetails(id) {
+        const permit = this.permits.find(p => p.id === id);
+        if (!permit) return;
+        if (permit.project !== this.currentUser.project) {
+            this.showToast("Akses ditolak: Surat izin ini milik proyek lain.", "warning");
+            return;
+        }
         this.selectedPermitId = id;
         this.navigateTo('permit-detail');
     }
@@ -1096,7 +1143,9 @@ class PermitApp {
                             </td>
                             <td class="fsai-header-project-cell">
                                 <strong>Project No:</strong><br>
-                                <span style="font-weight:700; color:var(--primary); font-size:0.85rem;">${permit.projectNo || '-'}</span>
+                                <span style="font-weight:700; color:var(--primary); font-size:0.85rem;">${permit.projectNo || '-'}</span><br>
+                                <strong style="font-size:0.65rem;">Project:</strong><br>
+                                <span style="font-weight:700; color:var(--accent); font-size:0.7rem;">${permit.project || 'Project Beta'}</span>
                             </td>
                         </tr>
                     </table>
@@ -1480,11 +1529,13 @@ class PermitApp {
                 </div>
             `;
         } else {
-            let roleContextHint = '';
+            const projHse = Object.values(this.users).find(u => u.role === ROLES.HSE && u.project === permit.project) || { name: 'HSE Safety Inspector' };
+            const projMgr = Object.values(this.users).find(u => u.role === ROLES.MANAGER && u.project === permit.project) || { name: 'Area Manager' };
+            
             if (permit.status === PERMIT_STATUS.PENDING_HSE) {
-                roleContextHint = `<p style="font-size:0.8rem; color:var(--status-pending-hse); margin-top: 1rem; text-align:right;">*Menunggu verifikasi lapangan oleh HSE Officer (${USERS_DB.hse.name}).</p>`;
+                roleContextHint = `<p style="font-size:0.8rem; color:var(--status-pending-hse); margin-top: 1rem; text-align:right;">*Menunggu verifikasi lapangan oleh HSE Officer (${projHse.name}).</p>`;
             } else if (permit.status === PERMIT_STATUS.PENDING_MGR) {
-                roleContextHint = `<p style="font-size:0.8rem; color:var(--status-pending-mgr); margin-top: 1rem; text-align:right;">*Menunggu persetujuan final oleh Area Manager (${USERS_DB.manager.name}).</p>`;
+                roleContextHint = `<p style="font-size:0.8rem; color:var(--status-pending-mgr); margin-top: 1rem; text-align:right;">*Menunggu persetujuan final oleh Area Manager (${projMgr.name}).</p>`;
             }
             content = `
                 <div style="display:flex; flex-direction:column; align-items:flex-end; width:100%; margin-top:1rem;">
@@ -1811,6 +1862,210 @@ class PermitApp {
                 )`;
             }
         }, 150);
+    }
+
+    initUsers() {
+        const storedUsers = localStorage.getItem('ptw_users_db');
+        if (storedUsers) {
+            this.users = JSON.parse(storedUsers);
+        } else {
+            this.users = {
+                'contractor': { username: 'contractor', name: 'Budi Santoso (Beta)', role: ROLES.CONTRACTOR, pass: 'password', project: 'Project Beta' },
+                'hse': { username: 'hse', name: 'Fahmi Hidayat (Beta)', role: ROLES.HSE, pass: 'password', project: 'Project Beta' },
+                'manager': { username: 'manager', name: 'Ir. Hermawan (Beta)', role: ROLES.MANAGER, pass: 'password', project: 'Project Beta' },
+                
+                'contractor_alpha': { username: 'contractor_alpha', name: 'Ali Pratama (Alpha)', role: ROLES.CONTRACTOR, pass: 'password', project: 'Project Alpha' },
+                'hse_alpha': { username: 'hse_alpha', name: 'Hasan Basri (Alpha)', role: ROLES.HSE, pass: 'password', project: 'Project Alpha' },
+                'manager_alpha': { username: 'manager_alpha', name: 'Ir. Subagyo (Alpha)', role: ROLES.MANAGER, pass: 'password', project: 'Project Alpha' },
+                
+                'contractor_gamma': { username: 'contractor_gamma', name: 'Candra Wijaya (Gamma)', role: ROLES.CONTRACTOR, pass: 'password', project: 'Project Gamma' },
+                'hse_gamma': { username: 'hse_gamma', name: 'Guntur Bumi (Gamma)', role: ROLES.HSE, pass: 'password', project: 'Project Gamma' },
+                'manager_gamma': { username: 'manager_gamma', name: 'Ir. Gani (Gamma)', role: ROLES.MANAGER, pass: 'password', project: 'Project Gamma' }
+            };
+            localStorage.setItem('ptw_users_db', JSON.stringify(this.users));
+        }
+    }
+
+    renderUserManagement(container) {
+        container.innerHTML = `
+            <div class="view-container">
+                <div class="wizard-header" style="margin-bottom: 1.5rem;">
+                    <h2>Kelola Akun Pengguna</h2>
+                    <button class="btn btn-secondary btn-icon-only" data-nav="dashboard" title="Kembali ke Dashboard">
+                        <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
+                    </button>
+                </div>
+
+                <div class="user-mgmt-layout">
+                    <!-- Left: Register Form Card -->
+                    <div class="card user-register-card">
+                        <h3>Daftarkan Pengguna Baru</h3>
+                        <p style="color: var(--text-secondary); font-size: 0.85rem; margin-bottom: 1.5rem;">Buat akun dengan hak akses (Level/Peran) dan Proyek kerja tertentu.</p>
+                        
+                        <form id="registerUserForm" onsubmit="return false;">
+                            <div class="form-group" style="margin-bottom: 1rem;">
+                                <label for="regName">Nama Lengkap</label>
+                                <input type="text" id="regName" class="form-control" required placeholder="Contoh: Ahmad Fauzi">
+                            </div>
+                            
+                            <div class="form-group" style="margin-bottom: 1rem;">
+                                <label for="regUser">Username</label>
+                                <input type="text" id="regUser" class="form-control" required placeholder="Contoh: ahmad_fauzi">
+                            </div>
+
+                            <div class="form-group" style="margin-bottom: 1rem;">
+                                <label for="regPass">Kata Sandi (Password)</label>
+                                <input type="password" id="regPass" class="form-control" required placeholder="Masukkan password">
+                            </div>
+
+                            <div class="form-group" style="margin-bottom: 1rem;">
+                                <label for="regRole">Level / Peran (Role)</label>
+                                <select id="regRole" class="form-control" style="background: var(--bg-input); color: var(--text-primary); border: 1px solid var(--border-color); width: 100%; border-radius: var(--radius-sm); padding: 0.65rem 0.75rem;">
+                                    <option value="${ROLES.CONTRACTOR}">Kontraktor / Pekerja</option>
+                                    <option value="${ROLES.HSE}">HSE Safety Inspector</option>
+                                    <option value="${ROLES.MANAGER}">Supervisor / Project Manager</option>
+                                </select>
+                            </div>
+
+                            <div class="form-group" style="margin-bottom: 1.5rem;">
+                                <label for="regProject">Proyek Kerja (Project)</label>
+                                <select id="regProject" class="form-control" style="background: var(--bg-input); color: var(--text-primary); border: 1px solid var(--border-color); width: 100%; border-radius: var(--radius-sm); padding: 0.65rem 0.75rem;">
+                                    ${PROJECTS.map(p => `<option value="${p.id}">${p.name}</option>`).join('')}
+                                </select>
+                            </div>
+
+                            <button type="submit" class="btn btn-primary" style="width:100%;" id="btnRegisterSubmit">Daftarkan Akun</button>
+                        </form>
+                    </div>
+
+                    <!-- Right: Registered Users List Card -->
+                    <div class="card user-list-card">
+                        <h3>Daftar Akun Terdaftar</h3>
+                        <p style="color: var(--text-secondary); font-size: 0.85rem; margin-bottom: 1.5rem;">Daftar akun aktif di dalam sistem database lokal E-Permit.</p>
+                        
+                        <div class="table-responsive">
+                            <table class="permit-table">
+                                <thead>
+                                    <tr>
+                                        <th>Nama Lengkap</th>
+                                        <th>Username</th>
+                                        <th>Peran</th>
+                                        <th>Proyek</th>
+                                        <th style="text-align: right;">Aksi</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="userListTableBody">
+                                    <!-- Rendered dynamically -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `;
+
+        this.renderUserListTable();
+
+        // Bind registration form submit event
+        const regForm = document.getElementById('registerUserForm');
+        if (regForm) {
+            regForm.addEventListener('submit', (e) => {
+                e.preventDefault();
+                this.handleRegisterUser();
+            });
+        }
+    }
+
+    renderUserListTable() {
+        const tbody = document.getElementById('userListTableBody');
+        if (!tbody) return;
+
+        tbody.innerHTML = Object.values(this.users).map(u => {
+            const isSeedUser = ['contractor', 'hse', 'manager', 'contractor_alpha', 'hse_alpha', 'manager_alpha', 'contractor_gamma', 'hse_gamma', 'manager_gamma'].includes(u.username);
+            return `
+                <tr>
+                    <td style="font-weight: 600;">${u.name}</td>
+                    <td style="color: var(--text-secondary); font-family: monospace;">${u.username}</td>
+                    <td>
+                        <span class="badge ${u.role === ROLES.CONTRACTOR ? 'badge-draft' : u.role === ROLES.HSE ? 'badge-pending-hse' : 'badge-pending-mgr'}">
+                            ${u.role}
+                        </span>
+                    </td>
+                    <td>
+                        <span class="badge" style="background: rgba(20, 184, 166, 0.15); color: var(--accent);">
+                            ${u.project || 'Project Beta'}
+                        </span>
+                    </td>
+                    <td style="text-align: right;">
+                        ${isSeedUser ? `
+                            <span style="font-size:0.75rem; color:var(--text-muted); font-style:italic;">Default</span>
+                        ` : `
+                            <button class="btn btn-danger btn-icon-only btn-delete-user" data-username="${u.username}" title="Hapus Akun">
+                                <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                            </button>
+                        `}
+                    </td>
+                </tr>
+            `;
+        }).join('');
+    }
+
+    handleRegisterUser() {
+        const name = document.getElementById('regName').value.trim();
+        const username = document.getElementById('regUser').value.trim().toLowerCase();
+        const pass = document.getElementById('regPass').value;
+        const role = document.getElementById('regRole').value;
+        const project = document.getElementById('regProject').value;
+
+        if (!name || !username || !pass || !role || !project) {
+            this.showToast("Semua field wajib diisi.", "warning");
+            return;
+        }
+
+        if (this.users[username]) {
+            this.showToast(`Username "${username}" sudah terdaftar.`, "warning");
+            return;
+        }
+
+        // Add to users database
+        this.users[username] = {
+            username: username,
+            name: name,
+            role: role,
+            project: project,
+            pass: pass
+        };
+
+        localStorage.setItem('ptw_users_db', JSON.stringify(this.users));
+        this.showToast(`Akun ${name} (${role}) berhasil didaftarkan!`, "success");
+
+        // Clear inputs
+        document.getElementById('regName').value = '';
+        document.getElementById('regUser').value = '';
+        document.getElementById('regPass').value = '';
+
+        // Re-render user list
+        this.renderUserListTable();
+    }
+
+    resizeSignatureCanvas(canvasId) {
+        const canvas = document.getElementById(canvasId);
+        if (!canvas) return;
+
+        const ctx = canvas.getContext('2d');
+        const rect = canvas.getBoundingClientRect();
+        if (rect.width > 0 && rect.height > 0) {
+            // Only resize if different to prevent clearing existing drawing
+            if (canvas.width !== Math.floor(rect.width) || canvas.height !== Math.floor(rect.height)) {
+                canvas.width = rect.width;
+                canvas.height = rect.height;
+                
+                ctx.strokeStyle = '#f8fafc';
+                ctx.lineWidth = 3;
+                ctx.lineCap = 'round';
+                ctx.lineJoin = 'round';
+            }
+        }
     }
 }
 

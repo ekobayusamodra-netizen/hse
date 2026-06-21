@@ -39,19 +39,26 @@
 
                 <div class="quick-login-panel">
                     <span class="quick-title">Akses Uji Coba (Developer Mode)</span>
-                    <div class="quick-btns">
-                        <button class="quick-fill-btn" data-user="contractor" data-pass="password">
-                            <span style="font-weight:700;">Kontraktor</span>
-                            <span style="font-size:0.75rem; color:var(--text-muted);">Username: contractor</span>
-                        </button>
-                        <button class="quick-fill-btn" data-user="hse" data-pass="password">
-                            <span style="font-weight:700;">HSE Officer</span>
-                            <span style="font-size:0.75rem; color:var(--text-muted);">Username: hse</span>
-                        </button>
-                        <button class="quick-fill-btn" data-user="manager" data-pass="password">
-                            <span style="font-weight:700;">Area Manager</span>
-                            <span style="font-size:0.75rem; color:var(--text-muted);">Username: manager</span>
-                        </button>
+                    
+                    <div style="font-size: 0.7rem; color: var(--accent); font-weight: 700; margin: 0.65rem 0 0.25rem 0; text-align: left; text-transform: uppercase; letter-spacing: 0.05em;">Project Alpha (Kilang Area 1)</div>
+                    <div class="quick-btns" style="margin-bottom: 0.5rem; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0.35rem;">
+                        <button class="quick-fill-btn" data-user="contractor_alpha" data-pass="password" style="padding: 0.4rem; font-size: 0.75rem;">Kontraktor</button>
+                        <button class="quick-fill-btn" data-user="hse_alpha" data-pass="password" style="padding: 0.4rem; font-size: 0.75rem;">HSE Officer</button>
+                        <button class="quick-fill-btn" data-user="manager_alpha" data-pass="password" style="padding: 0.4rem; font-size: 0.75rem;">Manager</button>
+                    </div>
+                    
+                    <div style="font-size: 0.7rem; color: var(--accent); font-weight: 700; margin: 0.5rem 0 0.25rem 0; text-align: left; text-transform: uppercase; letter-spacing: 0.05em;">Project Beta (Boiler Room)</div>
+                    <div class="quick-btns" style="margin-bottom: 0.5rem; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0.35rem;">
+                        <button class="quick-fill-btn" data-user="contractor" data-pass="password" style="padding: 0.4rem; font-size: 0.75rem;">Kontraktor</button>
+                        <button class="quick-fill-btn" data-user="hse" data-pass="password" style="padding: 0.4rem; font-size: 0.75rem;">HSE Officer</button>
+                        <button class="quick-fill-btn" data-user="manager" data-pass="password" style="padding: 0.4rem; font-size: 0.75rem;">Manager</button>
+                    </div>
+                    
+                    <div style="font-size: 0.7rem; color: var(--accent); font-weight: 700; margin: 0.5rem 0 0.25rem 0; text-align: left; text-transform: uppercase; letter-spacing: 0.05em;">Project Gamma (Admin Utama)</div>
+                    <div class="quick-btns" style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0.35rem;">
+                        <button class="quick-fill-btn" data-user="contractor_gamma" data-pass="password" style="padding: 0.4rem; font-size: 0.75rem;">Kontraktor</button>
+                        <button class="quick-fill-btn" data-user="hse_gamma" data-pass="password" style="padding: 0.4rem; font-size: 0.75rem;">HSE Officer</button>
+                        <button class="quick-fill-btn" data-user="manager_gamma" data-pass="password" style="padding: 0.4rem; font-size: 0.75rem;">Manager</button>
                     </div>
                 </div>
             </div>
@@ -86,12 +93,19 @@
                         <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" style="margin-right: 5px; display: inline-block; vertical-align: middle;"><path d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
                         Analitik
                     </button>
+                    <button class="btn btn-secondary" data-nav="user-management" title="Kelola Pengguna Sistem">
+                        <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" style="margin-right: 5px; display: inline-block; vertical-align: middle;"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 7a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                        Kelola Akun
+                    </button>
                     
                     <!-- Session Profile Panel -->
                     <div class="user-profile" id="userProfile">
-                        <div class="role-indicator">
-                            <div class="role-indicator-dot"></div>
-                            <span class="role-indicator-text" id="headerUserRole">Contractor</span>
+                        <div class="role-indicator" style="display:flex; flex-direction:column; align-items:flex-start; gap:0.1rem; padding: 0.35rem 0.75rem; border-radius:15px;">
+                            <div style="display:flex; align-items:center; gap:0.35rem;">
+                                <div class="role-indicator-dot"></div>
+                                <span class="role-indicator-text" id="headerUserRole" style="font-size:0.75rem; font-weight:700;">Contractor</span>
+                            </div>
+                            <span id="headerUserProject" style="font-size:0.6rem; color:var(--accent); font-weight:700; text-transform:uppercase; letter-spacing:0.02em;">Project Beta</span>
                         </div>
                         <span class="username-display" id="headerUsername">Budi Santoso</span>
                         
